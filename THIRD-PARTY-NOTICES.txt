@@ -1,0 +1,33 @@
+THIRD-PARTY NOTICES
+===================
+
+AmdCoTuner builds on the following open-source components.
+
+1. ZenStates-Core
+   - Project: https://github.com/irusanov/ZenStates-Core
+   - Author: Ivan Rusanov
+   - License: GNU GPL v3
+   - Used for: CPU/family detection, SMU mailbox access (CO / PBO / Curve Shaper / power table),
+     BCLK / eCLK reading and measurement, PawnIO integration.
+   - A vendored copy is included under third_party/ZenStates-Core/.
+
+2. PawnIO
+   - Project: https://github.com/namazso/PawnIO (and PawnIO.Modules)
+   - The PawnIO interop code in ZenStates-Core is adapted from LibreHardwareMonitor:
+     https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+   - The PawnIO kernel driver itself is NOT bundled; it must be installed by the user from
+     https://pawnio.eu/ .
+
+3. InpOut (inpoutx64.dll)
+   - Used for: MMIO / physical memory access (BCLK clock registers, AOD, UMC counter).
+   - The binary is distributed under its own license; see InpOut.LICENSE.txt next to the executable.
+
+4. SMU command tables / mailbox addresses
+   - Derived from public references: ZenStates-Core, SMUDebugTool, ryzen-smu-cli,
+     and AMD PPR / BKDG documentation.
+
+5. y-cruncher
+   - Project: https://www.numberworld.org/y-cruncher/
+   - Used as an EXTERNAL stress-testing program. It is NOT bundled with AmdCoTuner.
+
+This project as a whole is licensed under the GNU General Public License v3 (see LICENSE).
