@@ -18,6 +18,7 @@ publish/
 *.tmp
 *.log
 *.userprefs
+*.zip
 
 # 系统文件
 Thumbs.db
