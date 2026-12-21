@@ -1371,7 +1371,7 @@ public sealed class MainForm : Form
     /// <summary>评估健康告警（SOC 超压、时钟拉伸、CO 过激进、温度、WHEA），去重后提示。</summary>
     private void EvaluateAlerts(TelemetrySnapshot s)
     {
-        var alerts = HealthMonitor.Evaluate(s, s.CoOffsets, _isX3d, _alertSettings);
+        var alerts = HealthMonitor.Evaluate(s, s.CoOffsets, _isX3d, _alertSettings, _stressRunning);
 
         // WHEA 硬件错误检测：读事件日志较慢，移到后台线程避免卡 UI（每 10 个采样周期查一次，约 10 秒）
         _tickCounter++;
@@ -1420,7 +1420,9 @@ public sealed class MainForm : Form
 
         foreach (var a in alerts)
         {
-            if (!_firedAlerts.Add(a.Message)) continue;
+            // 用固定 Key 去重，避免消息含动态数值导致每秒刷屏
+            string key = string.IsNullOrEmpty(a.Key) ? a.Message : a.Key;
+            if (!_firedAlerts.Add(key)) continue;
             Log((a.Level == AlertLevel.Critical ? "🔴 " : a.Level == AlertLevel.Warning ? "⚠ " : "ℹ ") + a.Message);
             if (a.Level == AlertLevel.Critical)
                 MessageBox.Show(a.Message, "AmdCoTuner 严重告警", MessageBoxButtons.OK, MessageBoxIcon.Warning);

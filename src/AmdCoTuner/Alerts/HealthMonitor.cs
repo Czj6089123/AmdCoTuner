@@ -10,6 +10,8 @@ public sealed class HealthAlert
 {
     public AlertLevel Level { get; init; }
     public string Message { get; init; } = "";
+    /// <summary>去重键（固定文本，不含动态数值），同一键只提示一次，避免每秒刷屏。</summary>
+    public string Key { get; init; } = "";
 }
 
 /// <summary>告警阈值（可配置、可持久化）。</summary>
@@ -54,7 +56,7 @@ public sealed class AlertSettings
 /// <summary>基于实时遥测做健康度评估，输出告警列表。</summary>
 public static class HealthMonitor
 {
-    public static List<HealthAlert> Evaluate(TelemetrySnapshot tele, IReadOnlyList<int> co, bool isX3d, AlertSettings s)
+    public static List<HealthAlert> Evaluate(TelemetrySnapshot tele, IReadOnlyList<int> co, bool isX3d, AlertSettings s, bool underStress = false)
     {
         var alerts = new List<HealthAlert>();
 
@@ -66,6 +68,7 @@ public static class HealthMonitor
                 alerts.Add(new HealthAlert
                 {
                     Level = AlertLevel.Critical,
+                    Key = "soc",
                     Message = $"SOC 电压 {tele.SocVoltage:0.000}V 超过 {(isX3d ? "X3D " : "")}安全上限 {limit:0.000}V，可能损坏 CPU/内存控制器，请立即降压！",
                 });
         }
@@ -75,22 +78,27 @@ public static class HealthMonitor
             alerts.Add(new HealthAlert
             {
                 Level = AlertLevel.Warning,
+                Key = "temp",
                 Message = $"CPU 温度 {tele.CpuTemp:0.0}°C 超过 {s.TempWarning:0}°C，注意散热，必要时放宽负压。",
             });
 
-        // 3. 时钟拉伸（欠压不稳定的典型信号：核心在负载下偷偷降频）
-        int n = Math.Min(tele.CoreFreq.Length, tele.CoreEffFreq.Length);
-        for (int i = 0; i < n; i++)
+        // 3. 时钟拉伸（欠压不稳信号，仅日常使用检测；压测/调教期间拉伸属正常瞬态，跳过）
+        if (!underStress)
         {
-            double f = tele.CoreFreq[i], eff = tele.CoreEffFreq[i];
-            if (f > s.StretchMinFreq && eff > 0 && f - eff > s.StretchMhz)
+            int n = Math.Min(tele.CoreFreq.Length, tele.CoreEffFreq.Length);
+            for (int i = 0; i < n; i++)
             {
-                alerts.Add(new HealthAlert
+                double f = tele.CoreFreq[i], eff = tele.CoreEffFreq[i];
+                if (f > s.StretchMinFreq && eff > 0 && f - eff > s.StretchMhz)
                 {
-                    Level = AlertLevel.Warning,
-                    Message = $"核心 {i} 存在时钟拉伸（频率 {f:0} / 有效 {eff:0} MHz，差 {f - eff:0} MHz），负压可能过激进、稳定性不佳。",
-                });
-                break; // 只报一次，避免刷屏
+                    alerts.Add(new HealthAlert
+                    {
+                        Level = AlertLevel.Warning,
+                        Key = "stretch",
+                        Message = $"核心 {i} 存在时钟拉伸（频率 {f:0} / 有效 {eff:0} MHz，差 {f - eff:0} MHz），负压可能过激进、稳定性不佳。",
+                    });
+                    break;
+                }
             }
         }
 
@@ -102,6 +110,7 @@ public static class HealthMonitor
                 alerts.Add(new HealthAlert
                 {
                     Level = AlertLevel.Info,
+                    Key = "co",
                     Message = $"核心 {i} 的 CO={co[i]} 偏激进（≤{s.CoAggressiveThreshold}），建议 BKT/VT3 长时间验证稳定性。",
                 });
                 break;
